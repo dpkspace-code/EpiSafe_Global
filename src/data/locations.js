@@ -1,0 +1,58 @@
+export const countries = [
+  "Afghanistan","Albania","Algeria","Angola","Argentina","Australia","Austria","Azerbaijan",
+  "Bangladesh","Belgium","Benin","Bolivia","Botswana","Brazil","Bulgaria","Burkina Faso","Burundi",
+  "Cambodia","Cameroon","Canada","Chad","Chile","China","Colombia","Congo (DRC)","Costa Rica",
+  "Cote d'Ivoire","Croatia","Cuba","Cyprus","Czech Republic",
+  "Denmark","Dominican Republic",
+  "Ecuador","Egypt","El Salvador","Ethiopia",
+  "Finland","France",
+  "Gabon","Gambia","Germany","Ghana","Greece","Guatemala","Guinea","Guyana",
+  "Haiti","Honduras","Hungary",
+  "India","Indonesia","Iran","Iraq","Ireland","Israel","Italy",
+  "Jamaica","Japan","Jordan",
+  "Kazakhstan","Kenya","Kuwait",
+  "Laos","Lebanon","Lesotho","Liberia","Libya",
+  "Madagascar","Malawi","Malaysia","Mali","Mauritania","Mauritius","Mexico","Morocco","Mozambique","Myanmar",
+  "Namibia","Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","Norway",
+  "Oman",
+  "Pakistan","Palestine","Panama","Paraguay","Peru","Philippines","Poland","Portugal",
+  "Qatar",
+  "Romania","Russia","Rwanda",
+  "Saudi Arabia","Senegal","Serbia","Sierra Leone","Singapore","Somalia","South Africa",
+  "South Korea","South Sudan","Spain","Sri Lanka","Sudan","Sweden","Switzerland","Syria",
+  "Taiwan","Tanzania","Thailand","Togo","Trinidad and Tobago","Tunisia","Turkey",
+  "Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan",
+  "Venezuela","Vietnam",
+  "Yemen","Zambia","Zimbabwe"
+]
+
+export const regionsByCountry = {
+  "Australia": ["Australian Capital Territory","New South Wales","Northern Territory","Queensland","South Australia","Tasmania","Victoria","Western Australia"],
+  "Canada": ["Alberta","British Columbia","Manitoba","New Brunswick","Newfoundland and Labrador","Northwest Territories","Nova Scotia","Nunavut","Ontario","Prince Edward Island","Quebec","Saskatchewan","Yukon"],
+  "Ghana": ["Ashanti","Brong-Ahafo","Central","Eastern","Greater Accra","Northern","Upper East","Upper West","Volta","Western"],
+  "India": ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal"],
+  "Kenya": ["Baringo","Bomet","Bungoma","Busia","Embu","Garissa","Homa Bay","Isiolo","Kajiado","Kakamega","Kericho","Kiambu","Kilifi","Kirinyaga","Kisii","Kisumu","Kitui","Kwale","Laikipia","Lamu","Machakos","Makueni","Mandera","Marsabit","Meru","Migori","Mombasa","Murang'a","Nairobi","Nakuru","Nandi","Narok","Nyamira","Nyandarua","Nyeri","Samburu","Siaya","Taita-Taveta","Tana River","Trans Nzoia","Turkana","Uasin Gishu","Vihiga","Wajir","West Pokot"],
+  "Mauritius": ["Black River","Flacq","Grand Port","Moka","Pamplemousses","Plaines Wilhems","Port Louis","Riviere du Rempart","Savanne","Rodrigues"],
+  "Nigeria": ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"],
+  "South Africa": ["Eastern Cape","Free State","Gauteng","KwaZulu-Natal","Limpopo","Mpumalanga","Northern Cape","North West","Western Cape"],
+  "Tanzania": ["Arusha","Dar es Salaam","Dodoma","Geita","Iringa","Kagera","Katavi","Kigoma","Kilimanjaro","Lindi","Manyara","Mara","Mbeya","Morogoro","Mtwara","Mwanza","Njombe","Pwani","Rukwa","Ruvuma","Shinyanga","Simiyu","Singida","Tabora","Tanga","Zanzibar"],
+  "Uganda": ["Central","Eastern","Northern","Western"],
+  "United Kingdom": ["England","Northern Ireland","Scotland","Wales"],
+  "United States": ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming","District of Columbia"],
+  "Zimbabwe": ["Bulawayo","Harare","Manicaland","Mashonaland Central","Mashonaland East","Mashonaland West","Masvingo","Matabeleland North","Matabeleland South","Midlands"],
+}
+
+export const departments = [
+  "English","French","Mathematics","Additional Mathematics",
+  "Science","Biology","Chemistry","Physics",
+  "History","Geography","Economics","Sociology",
+  "Accounting","Business Studies / Enterprise",
+  "Computer Science / IT","Art & Design","Music","Drama",
+  "Physical Education (PE)","Literature in English",
+  "Design & Technology","Food & Nutrition / Textiles",
+  "Religious / Moral Education",
+  "Hindi","Tamil","Telugu","Urdu","Arabic","Mandarin (Chinese)",
+  "Administration","Library","Canteen","Health Office / Sick Bay",
+  "Security","Maintenance / Facilities","Counselling / Welfare",
+  "Laboratory","Other"
+]
