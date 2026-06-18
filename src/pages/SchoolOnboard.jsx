@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { countries, regionsByCountry, regionLabel } from '../data/locations'
 
 function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -17,13 +18,10 @@ export default function SchoolOnboard({ session, onLogout }) {
     manager_name: '', country: '', region: '', school_name: '', school_type: '',
   })
 
-  function field(label, key, placeholder, required = false) {
-    return (
-      <div className="form-group">
-        <label>{label}{required ? ' *' : ''}</label>
-        <input value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} placeholder={placeholder} />
-      </div>
-    )
+  const regions = form.country && regionsByCountry[form.country] ? regionsByCountry[form.country] : null
+
+  function setField(key, value) {
+    setForm(p => ({ ...p, [key]: value }))
   }
 
   async function submit() {
@@ -61,7 +59,7 @@ export default function SchoolOnboard({ session, onLogout }) {
         <div style={{ fontSize: '3.5rem', marginBottom: '16px' }}>🎉</div>
         <h2 style={{ marginBottom: '8px' }}>{form.school_name} is live!</h2>
         <p style={{ color: '#64748b', marginBottom: '28px', lineHeight: '1.7' }}>
-          Share your join code with staff and learners — they enter it during sign-up to link their account to your school.
+          Share your join code with staff and learners — they enter it during sign-up to link to your school.
         </p>
         <div style={{ background: '#f8f4ff', border: '2px solid #c4b5fd', borderRadius: '14px', padding: '24px', marginBottom: '24px' }}>
           <p style={{ fontSize: '0.75rem', color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '10px' }}>School join code</p>
@@ -87,7 +85,6 @@ export default function SchoolOnboard({ session, onLogout }) {
           <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Takes about 2 minutes. You only do this once.</p>
         </div>
 
-        {/* Progress */}
         <div style={{ display: 'flex', gap: '4px', marginBottom: '24px' }}>
           {['School details', 'Confirm'].map((s, i) => (
             <div key={i} style={{ flex: 1, textAlign: 'center' }}>
@@ -102,21 +99,40 @@ export default function SchoolOnboard({ session, onLogout }) {
         {step === 1 && (
           <div className="card">
             <h2 style={{ marginBottom: '20px' }}>📍 School details</h2>
-            {field('Your full name (administrator)', 'manager_name', 'e.g. Dr. Sarah Okonkwo', true)}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
-              <div className="form-group">
-                <label>Country *</label>
-                <input value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} placeholder="e.g. Nigeria" />
-              </div>
-              <div className="form-group">
-                <label>Region / State / Province *</label>
-                <input value={form.region} onChange={e => setForm({ ...form, region: e.target.value })} placeholder="e.g. Lagos State" />
-              </div>
+
+            <div className="form-group">
+              <label>Your full name (administrator) *</label>
+              <input value={form.manager_name} onChange={e => setField('manager_name', e.target.value)} placeholder="e.g. Dr. Sarah Okonkwo" />
             </div>
-            {field('School name *', 'school_name', 'Full official school name', true)}
+
+            <div className="form-group">
+              <label>Country *</label>
+              <select value={form.country} onChange={e => { setField('country', e.target.value); setField('region', '') }}>
+                <option value="">-- Select country --</option>
+                {countries.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>{form.country ? (regionLabel[form.country] || regionLabel['default']) : 'Region / State / Province'} *</label>
+              {regions ? (
+                <select value={form.region} onChange={e => setField('region', e.target.value)} disabled={!form.country}>
+                  <option value="">-- Select region --</option>
+                  {regions.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              ) : (
+                <input value={form.region} onChange={e => setField('region', e.target.value)} placeholder={form.country ? 'Enter your region / state / province' : 'Select country first'} disabled={!form.country} />
+              )}
+            </div>
+
+            <div className="form-group">
+              <label>School name *</label>
+              <input value={form.school_name} onChange={e => setField('school_name', e.target.value)} placeholder="Full official school name" />
+            </div>
+
             <div className="form-group">
               <label>School type</label>
-              <select value={form.school_type} onChange={e => setForm({ ...form, school_type: e.target.value })}>
+              <select value={form.school_type} onChange={e => setField('school_type', e.target.value)}>
                 <option value="">-- Select (optional) --</option>
                 <option>Primary / Elementary</option>
                 <option>Secondary / High School</option>
@@ -126,6 +142,7 @@ export default function SchoolOnboard({ session, onLogout }) {
                 <option>Other</option>
               </select>
             </div>
+
             <button className="btn btn-primary" style={{ width: '100%' }}
               onClick={() => {
                 if (!form.manager_name || !form.country || !form.region || !form.school_name) return setError('Please fill in all required fields')
@@ -154,7 +171,7 @@ export default function SchoolOnboard({ session, onLogout }) {
               ))}
             </div>
             <div style={{ background: '#ede9fe', border: '1px solid #c4b5fd', borderRadius: '10px', padding: '12px 14px', marginBottom: '20px', fontSize: '0.8125rem', color: '#5b21b6' }}>
-              After submitting, you'll receive a unique <strong>join code</strong> to share with your school community.
+              After submitting you'll receive a unique <strong>join code</strong> to share with your school community.
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>
               <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setStep(1)}>← Back</button>

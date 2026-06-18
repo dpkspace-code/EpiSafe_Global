@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { countries, regionsByCountry, regionLabel } from '../data/locations'
+import { hasPreloadedSchools, getPreloadedSchools } from '../data/schools'
 
 const seizureTypes = [
   { value: 'Tonic-clonic (Grand mal)', desc: 'Body stiffens then jerks — may fall and lose consciousness' },
@@ -10,13 +12,11 @@ const seizureTypes = [
   { value: 'Myoclonic', desc: 'Sudden brief muscle jerks, often in the arms' },
   { value: 'Unknown / Not yet diagnosed', desc: 'Seizure type not yet confirmed by a doctor' },
 ]
-
 const medications = [
-  'Sodium Valproate (Epilim)', 'Carbamazepine (Tegretol)', 'Lamotrigine (Lamictal)',
-  'Levetiracetam (Keppra)', 'Phenobarbitone', 'Clonazepam (Rivotril)',
-  'Multiple medications', 'No medication', 'Unknown',
+  'Sodium Valproate (Epilim)','Carbamazepine (Tegretol)','Lamotrigine (Lamictal)',
+  'Levetiracetam (Keppra)','Phenobarbitone','Clonazepam (Rivotril)',
+  'Multiple medications','No medication','Unknown',
 ]
-
 const grades = [
   'Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7',
   'Grade 8','Grade 9','Grade 10','Grade 11','Grade 12','Grade 13',
@@ -24,9 +24,8 @@ const grades = [
   'Year 8','Year 9','Year 10','Year 11','Year 12','Year 13',
   'Form 1','Form 2','Form 3','Form 4','Form 5','Form 6',
 ]
-
 const screeningQuestions = [
-  { id: 'sq1', text: 'Have you ever had a seizure or convulsion?', options: ['Never','Once','2–5 times','More than 5 times'], weights: [0,3,5,7] },
+  { id: 'sq1', text: 'Have you ever had a seizure or convulsion?', options: ['Never','Once','2-5 times','More than 5 times'], weights: [0,3,5,7] },
   { id: 'sq2', text: 'Have you been diagnosed with epilepsy by a doctor?', options: ['No','Under investigation','Yes — recently','Yes — long standing'], weights: [0,3,5,6] },
   { id: 'sq3', text: 'Does any parent or sibling have epilepsy?', options: ['No','Not sure','Yes — one relative','Yes — more than one'], weights: [0,1,3,5] },
   { id: 'sq4', text: 'Have you ever had a fever-related convulsion?', options: ['No','Once','More than once'], weights: [0,2,4] },
@@ -35,9 +34,7 @@ const screeningQuestions = [
   { id: 'sq7', text: 'Are you currently on anti-epileptic medication?', options: ['No','Yes — controls well','Yes — still having seizures','Was on medication, stopped'], weights: [0,2,5,6] },
   { id: 'sq8', text: 'Have you ever had a seizure at school?', options: ['Never','Once','More than once'], weights: [0,4,7] },
 ]
-
 const maxScore = screeningQuestions.reduce((s, q) => s + Math.max(...q.weights), 0)
-
 function calcRisk(answers) {
   const score = Object.values(answers).reduce((s, a) => s + (a.weight || 0), 0)
   const pct = (score / maxScore) * 100
@@ -46,7 +43,6 @@ function calcRisk(answers) {
   if (pct >= 10) return { level: 'Low-Moderate', score }
   return { level: 'Low', score }
 }
-
 const riskColors = { High: '#dc2626', Moderate: '#d97706', 'Low-Moderate': '#ca8a04', Low: '#16a34a' }
 const riskEmojis = { High: '🔴', Moderate: '🟠', 'Low-Moderate': '🟡', Low: '🟢' }
 
@@ -57,6 +53,8 @@ export default function SelfRegister({ session, onLogout }) {
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [joinCode, setJoinCode] = useState('')
+  const [joinCodeLookup, setJoinCodeLookup] = useState({ loading: false, found: false, error: '' })
   const [form, setForm] = useState({
     full_name: '', grade: '', gender: '',
     country: '', region: '', school: '',
@@ -67,6 +65,25 @@ export default function SelfRegister({ session, onLogout }) {
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }))
   const selectedSeizure = seizureTypes.find(s => s.value === form.seizure_type)
   const screeningComplete = screeningQuestions.every(q => answers[q.id] !== undefined)
+  const regions = form.country && regionsByCountry[form.country] ? regionsByCountry[form.country] : null
+  const schoolList = form.country && form.region && hasPreloadedSchools(form.country, form.region)
+    ? getPreloadedSchools(form.country, form.region) : null
+
+  async function lookupJoinCode() {
+    if (!joinCode.trim()) return
+    setJoinCodeLookup({ loading: true, found: false, error: '' })
+    const { data, error } = await supabase
+      .from('schools')
+      .select('school_name, country, region')
+      .eq('join_code', joinCode.trim().toUpperCase())
+      .single()
+    if (error || !data) {
+      setJoinCodeLookup({ loading: false, found: false, error: 'Join code not found. Please check with your school manager.' })
+    } else {
+      setForm(p => ({ ...p, school: data.school_name, country: data.country, region: data.region }))
+      setJoinCodeLookup({ loading: false, found: true, error: '' })
+    }
+  }
 
   async function submit() {
     if (!form.full_name) return setError('Please enter your full name')
@@ -74,20 +91,14 @@ export default function SelfRegister({ session, onLogout }) {
     setSaving(true)
     const { level, score } = calcRisk(answers)
     const { error: dbErr } = await supabase.from('learners').insert([{
-      ...form,
-      user_id: session.user.id,
-      risk_level: level,
-      risk_score: score,
+      ...form, user_id: session.user.id,
+      risk_level: level, risk_score: score,
       action_plan: level,
       status: level === 'High' || level === 'Moderate' ? 'review' : 'pending',
     }])
     await supabase.from('screener_responses').insert([{
-      user_id: session.user.id,
-      learner_name: form.full_name,
-      grade: form.grade,
-      answers,
-      risk_score: score,
-      risk_level: level,
+      user_id: session.user.id, learner_name: form.full_name,
+      grade: form.grade, answers, risk_score: score, risk_level: level,
     }])
     if (dbErr) setError('Error: ' + dbErr.message)
     else setSubmitted(true)
@@ -131,7 +142,6 @@ export default function SelfRegister({ session, onLogout }) {
           <p style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>Your information is confidential and secure</p>
         </div>
 
-        {/* Step bar */}
         <div style={{ display: 'flex', gap: '4px', marginBottom: '20px' }}>
           {steps.map((s, i) => (
             <div key={i} style={{ flex: 1, textAlign: 'center' }}>
@@ -143,10 +153,37 @@ export default function SelfRegister({ session, onLogout }) {
 
         {error && <div style={{ background: '#fee2e2', color: '#dc2626', padding: '10px 14px', borderRadius: '8px', marginBottom: '14px', fontSize: '0.8125rem' }}>{error}</div>}
 
-        {/* STEP 1 */}
         {step === 1 && (
           <div className="card">
             <h2 style={{ marginBottom: '16px' }}>👤 Personal details</h2>
+
+            {/* Join code lookup */}
+            <div style={{ background: '#f8f4ff', border: '1px solid #c4b5fd', borderRadius: '10px', padding: '14px', marginBottom: '20px' }}>
+              <p style={{ fontSize: '0.8125rem', fontWeight: '600', color: '#5b21b6', marginBottom: '8px' }}>🔑 Have a school join code?</p>
+              <p style={{ fontSize: '0.75rem', color: '#7c3aed', marginBottom: '10px' }}>Enter it to auto-fill your school details.</p>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  value={joinCode}
+                  onChange={e => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. H4KJ9TXR"
+                  style={{ flex: 1, padding: '8px 12px', border: '1px solid #c4b5fd', borderRadius: '8px', fontSize: '0.9375rem', fontFamily: 'monospace', letterSpacing: '0.1em', outline: 'none' }}
+                  maxLength={8}
+                />
+                <button onClick={lookupJoinCode} disabled={joinCodeLookup.loading || !joinCode.trim()}
+                  style={{ background: '#7c3aed', color: 'white', border: 'none', borderRadius: '8px', padding: '8px 16px', fontSize: '0.8125rem', cursor: 'pointer', fontWeight: '500' }}>
+                  {joinCodeLookup.loading ? '…' : 'Find'}
+                </button>
+              </div>
+              {joinCodeLookup.found && (
+                <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#15803d', background: '#dcfce7', borderRadius: '6px', padding: '8px 10px' }}>
+                  ✅ Found: <strong>{form.school}</strong> — {form.region}, {form.country}
+                </div>
+              )}
+              {joinCodeLookup.error && (
+                <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#dc2626' }}>{joinCodeLookup.error}</div>
+              )}
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
               <div className="form-group" style={{ gridColumn: '1/-1' }}>
                 <label>Full name *</label>
@@ -166,17 +203,35 @@ export default function SelfRegister({ session, onLogout }) {
                   <option>Male</option><option>Female</option><option>Prefer not to say</option>
                 </select>
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{ gridColumn: '1/-1' }}>
                 <label>Country</label>
-                <input value={form.country} onChange={e => f('country', e.target.value)} placeholder="e.g. Ghana" />
+                <select value={form.country} onChange={e => { f('country', e.target.value); f('region', ''); f('school', '') }}>
+                  <option value="">-- Select country --</option>
+                  {countries.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
-              <div className="form-group">
-                <label>Region / State</label>
-                <input value={form.region} onChange={e => f('region', e.target.value)} placeholder="e.g. Greater Accra" />
+              <div className="form-group" style={{ gridColumn: '1/-1' }}>
+                <label>{form.country ? (regionLabel[form.country] || regionLabel['default']) : 'Region / State / Province'}</label>
+                {regions ? (
+                  <select value={form.region} onChange={e => { f('region', e.target.value); f('school', '') }} disabled={!form.country}>
+                    <option value="">-- Select --</option>
+                    {regions.map(r => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                ) : (
+                  <input value={form.region} onChange={e => { f('region', e.target.value); f('school', '') }} placeholder={form.country ? 'Enter your region / state / province' : 'Select country first'} disabled={!form.country} />
+                )}
               </div>
               <div className="form-group" style={{ gridColumn: '1/-1' }}>
                 <label>School name</label>
-                <input value={form.school} onChange={e => f('school', e.target.value)} placeholder="Your school name" />
+                {schoolList ? (
+                  <select value={form.school} onChange={e => f('school', e.target.value)} disabled={!form.region}>
+                    <option value="">-- Select school --</option>
+                    {schoolList.map(s => <option key={s} value={s}>{s}</option>)}
+                    <option value="Other">Other (not listed)</option>
+                  </select>
+                ) : (
+                  <input value={form.school} onChange={e => f('school', e.target.value)} placeholder="Enter your school name" />
+                )}
               </div>
             </div>
             <button className="btn btn-primary" style={{ width: '100%' }}
@@ -186,7 +241,6 @@ export default function SelfRegister({ session, onLogout }) {
           </div>
         )}
 
-        {/* STEP 2 */}
         {step === 2 && (
           <div className="card">
             <h2 style={{ marginBottom: '16px' }}>🏥 Medical information</h2>
@@ -227,7 +281,6 @@ export default function SelfRegister({ session, onLogout }) {
           </div>
         )}
 
-        {/* STEP 3 */}
         {step === 3 && (
           <div className="card">
             <h2 style={{ marginBottom: '4px' }}>📋 Health screening</h2>
@@ -248,7 +301,6 @@ export default function SelfRegister({ session, onLogout }) {
           </div>
         )}
 
-        {/* STEP 4 */}
         {step === 4 && (
           <div className="card">
             <h2 style={{ marginBottom: '16px' }}>🆘 Emergency contact</h2>

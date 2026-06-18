@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
+import { countries, regionsByCountry, regionLabel, departments } from '../data/locations'
+import { hasPreloadedSchools, getPreloadedSchools } from '../data/schools'
 
 const seizureTypes = [
   { value: 'Tonic-clonic (Grand mal)', desc: 'Body stiffens then jerks — may fall and lose consciousness' },
@@ -11,21 +13,13 @@ const seizureTypes = [
   { value: 'Unknown / Not yet diagnosed', desc: 'Seizure type not yet confirmed by a doctor' },
 ]
 const medications = [
-  'Sodium Valproate (Epilim)', 'Carbamazepine (Tegretol)', 'Lamotrigine (Lamictal)',
-  'Levetiracetam (Keppra)', 'Phenobarbitone', 'Clonazepam (Rivotril)',
-  'Multiple medications', 'No medication', 'Unknown',
+  'Sodium Valproate (Epilim)','Carbamazepine (Tegretol)','Lamotrigine (Lamictal)',
+  'Levetiracetam (Keppra)','Phenobarbitone','Clonazepam (Rivotril)',
+  'Multiple medications','No medication','Unknown',
 ]
-const staffTypes = ['Teacher', 'Support Staff', 'Attendant', 'Administrative Staff', 'Counsellor', 'Other']
-const departments = [
-  'English','French','Mathematics','Additional Mathematics','Science','Biology','Chemistry','Physics',
-  'History','Geography','Economics','Sociology','Accounting','Business Studies / Enterprise',
-  'Computer Science / IT','Art & Design','Music','Drama','Physical Education (PE)',
-  'Literature in English','Design & Technology','Food & Nutrition / Textiles',
-  'Religious / Moral Education','Administration','Library','Canteen','Health Office / Sick Bay',
-  'Security','Maintenance / Facilities','Counselling / Welfare','Laboratory','Other',
-]
+const staffTypes = ['Teacher','Support Staff','Attendant','Administrative Staff','Counsellor','Other']
 const screeningQuestions = [
-  { id: 'sq1', text: 'Have you ever had a seizure or convulsion as an adult?', options: ['Never','Once','2–5 times','More than 5 times'], weights: [0,3,5,7] },
+  { id: 'sq1', text: 'Have you ever had a seizure or convulsion as an adult?', options: ['Never','Once','2-5 times','More than 5 times'], weights: [0,3,5,7] },
   { id: 'sq2', text: 'Have you been diagnosed with epilepsy by a doctor?', options: ['No','Under investigation','Yes — recently','Yes — long standing'], weights: [0,3,5,6] },
   { id: 'sq3', text: 'Does any parent or sibling have epilepsy?', options: ['No','Not sure','Yes — one relative','Yes — more than one'], weights: [0,1,3,5] },
   { id: 'sq4', text: 'Have you had a significant head injury, stroke, or brain surgery?', options: ['No','Minor injury','Significant injury','Stroke / brain surgery'], weights: [0,1,4,6] },
@@ -55,15 +49,37 @@ export default function StaffSelfRegister({ session, onLogout }) {
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [joinCode, setJoinCode] = useState('')
+  const [joinCodeLookup, setJoinCodeLookup] = useState({ loading: false, found: false, error: '' })
   const [form, setForm] = useState({
     full_name: '', staff_type: session?.user?.user_metadata?.staff_type || '', department: '',
     country: '', region: '', school: '',
     has_seizures: '', seizure_type: '', medication: '',
     emergency_contact_name: '', emergency_contact_phone: '', emergency_contact_email: '',
   })
+
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }))
   const selectedSeizure = seizureTypes.find(s => s.value === form.seizure_type)
   const screeningComplete = screeningQuestions.every(q => answers[q.id] !== undefined)
+  const regions = form.country && regionsByCountry[form.country] ? regionsByCountry[form.country] : null
+  const schoolList = form.country && form.region && hasPreloadedSchools(form.country, form.region)
+    ? getPreloadedSchools(form.country, form.region) : null
+
+  async function lookupJoinCode() {
+    if (!joinCode.trim()) return
+    setJoinCodeLookup({ loading: true, found: false, error: '' })
+    const { data, error } = await supabase
+      .from('schools')
+      .select('school_name, country, region')
+      .eq('join_code', joinCode.trim().toUpperCase())
+      .single()
+    if (error || !data) {
+      setJoinCodeLookup({ loading: false, found: false, error: 'Join code not found. Please check with your school manager.' })
+    } else {
+      setForm(p => ({ ...p, school: data.school_name, country: data.country, region: data.region }))
+      setJoinCodeLookup({ loading: false, found: true, error: '' })
+    }
+  }
 
   async function submit() {
     if (!form.full_name) return setError('Please enter your full name')
@@ -103,15 +119,6 @@ export default function StaffSelfRegister({ session, onLogout }) {
     )
   }
 
-  const yesNoBtn = (key, v) => ({
-    flex: 1, padding: '10px', borderRadius: '8px', cursor: 'pointer', border: 'none',
-    background: form[key] === v ? '#ede9fe' : '#f8f8f8',
-    color: form[key] === v ? '#6d28d9' : '#666',
-    fontWeight: form[key] === v ? '600' : '400',
-    outline: form[key] === v ? '2px solid #7c3aed' : '1px solid #e5e7eb',
-    outlineOffset: '-1px',
-  })
-
   return (
     <div style={{ minHeight: '100vh', background: '#f0f4f8', padding: '60px 16px 32px' }}>
       <button onClick={() => { onLogout(); navigate('/') }} style={{ position: 'fixed', top: '14px', left: '14px', background: 'white', border: '1px solid #ddd', borderRadius: '8px', padding: '6px 12px', fontSize: '0.8125rem', color: '#666', cursor: 'pointer', zIndex: 999 }}>← Home</button>
@@ -138,11 +145,39 @@ export default function StaffSelfRegister({ session, onLogout }) {
         {step === 1 && (
           <div className="card">
             <h2 style={{ marginBottom: '16px' }}>👤 Personal details</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
-              <div className="form-group" style={{ gridColumn: '1/-1' }}>
-                <label>Full name *</label>
-                <input value={form.full_name} onChange={e => f('full_name', e.target.value)} placeholder="Your full name" />
+
+            {/* Join code lookup */}
+            <div style={{ background: '#f8f4ff', border: '1px solid #c4b5fd', borderRadius: '10px', padding: '14px', marginBottom: '20px' }}>
+              <p style={{ fontSize: '0.8125rem', fontWeight: '600', color: '#5b21b6', marginBottom: '8px' }}>🔑 Have a school join code?</p>
+              <p style={{ fontSize: '0.75rem', color: '#7c3aed', marginBottom: '10px' }}>Enter it to auto-fill your school details.</p>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  value={joinCode}
+                  onChange={e => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. H4KJ9TXR"
+                  style={{ flex: 1, padding: '8px 12px', border: '1px solid #c4b5fd', borderRadius: '8px', fontSize: '0.9375rem', fontFamily: 'monospace', letterSpacing: '0.1em', outline: 'none' }}
+                  maxLength={8}
+                />
+                <button onClick={lookupJoinCode} disabled={joinCodeLookup.loading || !joinCode.trim()}
+                  style={{ background: '#7c3aed', color: 'white', border: 'none', borderRadius: '8px', padding: '8px 16px', fontSize: '0.8125rem', cursor: 'pointer', fontWeight: '500' }}>
+                  {joinCodeLookup.loading ? '…' : 'Find'}
+                </button>
               </div>
+              {joinCodeLookup.found && (
+                <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#15803d', background: '#dcfce7', borderRadius: '6px', padding: '8px 10px' }}>
+                  ✅ Found: <strong>{form.school}</strong> — {form.region}, {form.country}
+                </div>
+              )}
+              {joinCodeLookup.error && (
+                <div style={{ marginTop: '8px', fontSize: '0.8125rem', color: '#dc2626' }}>{joinCodeLookup.error}</div>
+              )}
+            </div>
+
+            <div className="form-group">
+              <label>Full name *</label>
+              <input value={form.full_name} onChange={e => f('full_name', e.target.value)} placeholder="Your full name" />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
               <div className="form-group">
                 <label>Staff type *</label>
                 <select value={form.staff_type} onChange={e => f('staff_type', e.target.value)}>
@@ -157,18 +192,36 @@ export default function StaffSelfRegister({ session, onLogout }) {
                   {departments.map(d => <option key={d}>{d}</option>)}
                 </select>
               </div>
-              <div className="form-group">
-                <label>Country</label>
-                <input value={form.country} onChange={e => f('country', e.target.value)} placeholder="e.g. Kenya" />
-              </div>
-              <div className="form-group">
-                <label>Region / State</label>
-                <input value={form.region} onChange={e => f('region', e.target.value)} placeholder="e.g. Nairobi County" />
-              </div>
-              <div className="form-group" style={{ gridColumn: '1/-1' }}>
-                <label>School name</label>
-                <input value={form.school} onChange={e => f('school', e.target.value)} placeholder="Your school name" />
-              </div>
+            </div>
+            <div className="form-group">
+              <label>Country</label>
+              <select value={form.country} onChange={e => { f('country', e.target.value); f('region', ''); f('school', '') }}>
+                <option value="">-- Select country --</option>
+                {countries.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{form.country ? (regionLabel[form.country] || regionLabel['default']) : 'Region / State / Province'}</label>
+              {regions ? (
+                <select value={form.region} onChange={e => { f('region', e.target.value); f('school', '') }} disabled={!form.country}>
+                  <option value="">-- Select --</option>
+                  {regions.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              ) : (
+                <input value={form.region} onChange={e => { f('region', e.target.value); f('school', '') }} placeholder={form.country ? 'Enter your region / state / province' : 'Select country first'} disabled={!form.country} />
+              )}
+            </div>
+            <div className="form-group">
+              <label>School name</label>
+              {schoolList ? (
+                <select value={form.school} onChange={e => f('school', e.target.value)} disabled={!form.region}>
+                  <option value="">-- Select school --</option>
+                  {schoolList.map(s => <option key={s} value={s}>{s}</option>)}
+                  <option value="Other">Other (not listed)</option>
+                </select>
+              ) : (
+                <input value={form.school} onChange={e => f('school', e.target.value)} placeholder="Enter your school name" />
+              )}
             </div>
             <button className="btn btn-primary" style={{ width: '100%' }}
               onClick={() => { if (!form.full_name || !form.staff_type) return setError('Please enter name and staff type'); setError(''); setStep(2) }}>
@@ -183,8 +236,12 @@ export default function StaffSelfRegister({ session, onLogout }) {
             <div className="form-group">
               <label>Have you ever experienced a seizure?</label>
               <div style={{ display: 'flex', gap: '10px' }}>
-                <button onClick={() => { f('has_seizures', 'No'); f('seizure_type', ''); f('medication', '') }} style={yesNoBtn('has_seizures', 'No')}>No</button>
-                <button onClick={() => f('has_seizures', 'Yes')} style={yesNoBtn('has_seizures', 'Yes')}>Yes</button>
+                {['No','Yes'].map(v => (
+                  <button key={v} onClick={() => { f('has_seizures', v); if (v === 'No') { f('seizure_type', ''); f('medication', '') } }}
+                    style={{ flex: 1, padding: '10px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: form.has_seizures === v ? '#ede9fe' : '#f8f8f8', color: form.has_seizures === v ? '#6d28d9' : '#666', fontWeight: form.has_seizures === v ? '600' : '400', outline: form.has_seizures === v ? '2px solid #7c3aed' : '1px solid #e5e7eb', outlineOffset: '-1px' }}>
+                    {v}
+                  </button>
+                ))}
               </div>
             </div>
             {form.has_seizures === 'Yes' && (
